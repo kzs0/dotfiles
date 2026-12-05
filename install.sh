@@ -49,5 +49,25 @@ if [ ! -d "$DEST/.git" ]; then
 fi
 
 cd "$DEST"
+# An existing clone may be behind (or from before a history rewrite): bring it up
+# to date. Never throws work away: local changes stop the update, and an old
+# history is kept on a backup branch before switching.
+if git remote get-url origin >/dev/null 2>&1 && git fetch -q origin; then
+  branch="$(git symbolic-ref --short HEAD 2>/dev/null || echo main)"
+  up="origin/$branch"; git rev-parse -q --verify "$up" >/dev/null || up=origin/main
+  if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$up")" ]; then :
+  elif [ -n "$(git status --porcelain)" ]; then
+    log "$DEST has local changes, so it wasn't updated — commit or stash them and re-run"; exit 1
+  elif git merge-base --is-ancestor HEAD "$up"; then
+    log "updating $DEST"; git merge -q --ff-only "$up"
+  elif git merge-base --is-ancestor "$up" HEAD; then
+    log "$DEST is ahead of $up (unpushed commits); using it as is"
+  else
+    backup="backup/$(date +%Y%m%d-%H%M%S)"
+    log "$DEST and $up have diverged; keeping the old state on branch $backup and switching to $up"
+    git branch "$backup" HEAD && git reset -q --hard "$up"
+  fi
+fi
+
 log "running just install"
 "${JUST[@]}" install "$@"
