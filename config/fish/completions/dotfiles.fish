@@ -1,4 +1,4 @@
-# Tab-complete just recipes for `dotfiles` (and the shortcut that wraps it).
+# Tab-complete just recipes for `dotfiles` (the `koko` shortcut reuses these).
 function __dotfiles_recipes
     set -l dir (set -q DOTFILES; and echo $DOTFILES; or echo $HOME/dotfiles)
     just --justfile $dir/justfile --list --list-heading '' --list-prefix '' 2>/dev/null |

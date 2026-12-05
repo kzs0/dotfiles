@@ -10,9 +10,10 @@ export PATH="$HOME/.local/bin:$HOME/.local/share/npm/bin:$REX_BIN:$PATH"
 # What this machine chose in the setup wizard (`just configure`). Machine-local,
 # never in the repo. Values already in the environment win over the saved ones.
 STATE="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/install.env"
-STATE_VARS="DOTFILES_COMPONENTS DOTFILES_LANGS DOTFILES_CLOUD DOTFILES_SHORTCUT"
+STATE_VARS="DOTFILES_COMPONENTS DOTFILES_AGENTS DOTFILES_LANGS DOTFILES_CLOUD DOTFILES_SHORTCUT"
 load_state() {
   [ -f "$STATE" ] && . "$STATE"
+  export DOTFILES_AGENTS="${DOTFILES_AGENTS-claude codex pi}"   # older saves predate the agent picker: all three
   export DOTFILES_LANGS="${DOTFILES_LANGS-}" DOTFILES_CLOUD="${DOTFILES_CLOUD-}" DOTFILES_SHORTCUT="${DOTFILES_SHORTCUT-}"
   [ -z "${DOTFILES_COMPONENTS+x}" ] || export DOTFILES_COMPONENTS
 }

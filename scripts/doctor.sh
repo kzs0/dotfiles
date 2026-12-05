@@ -16,8 +16,8 @@ done
 echo "login shell: $(login_shell)"
 if [ -f "$STATE" ]; then
   echo "choices ($STATE):"
-  printf '  components  %s\n  languages   %s\n  cloud CLIs  %s\n  command     %s\n' \
-    "${DOTFILES_COMPONENTS:-}" "${DOTFILES_LANGS:-none}" "${DOTFILES_CLOUD:-none}" "${DOTFILES_SHORTCUT:-dotfiles}"
+  printf '  components  %s\n  agents      %s\n  languages   %s\n  cloud CLIs  %s\n  command     %s\n' \
+    "${DOTFILES_COMPONENTS:-}" "${DOTFILES_AGENTS:-none}" "${DOTFILES_LANGS:-none}" "${DOTFILES_CLOUD:-none}" "${DOTFILES_SHORTCUT:-dotfiles}"
   command -v mise >/dev/null && [ -n "$DOTFILES_LANGS" ] && { echo "languages:"; mise ls --global --current 2>/dev/null | sed 's/^/  /'; }
 else
   echo "choices: none saved yet — just configure"

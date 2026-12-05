@@ -5,10 +5,10 @@
 # Each component is a script in scripts/<name>.sh with install / remove / update:
 #   packages  Brewfile (macOS) or nix/packages.nix via Home Manager (Linux)
 #   fish      fisher plugins + saved tide prompt        shell    fish as login shell
-#   nvim      LazyVim plugins (pinned lockfile)         agents   claude, codex, pi
+#   nvim      LazyVim plugins (pinned lockfile)         agents   claude / codex / pi (pick in the wizard)
 #   headroom  token-compression proxy                   rex      Rex app, terminfo, skills
 #   podman    container VM/socket for k3d               macos    optional macOS defaults
-#   langs     python/go/node/rust versions via mise     shortcut short `dots`-style command
+#   langs     python/go/node/rust versions via mise     shortcut `koko`: run these recipes from anywhere
 # Configs in config/<app> are symlinked into place by scripts/link.sh.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -88,7 +88,3 @@ k3d name="dev" agents="1":
 # delete a k3d cluster
 k3d-delete name="dev":
     DOCKER_HOST="unix://$(fish -c 'echo $DOTFILES_PODMAN_SOCK')" k3d cluster delete {{name}}
-
-# TEMPORARY: remove the old rex-resurrect daemon (Rex restores pane programs itself now)
-rex-resurrect-cleanup:
-    {{s}}/rex-resurrect-cleanup.sh

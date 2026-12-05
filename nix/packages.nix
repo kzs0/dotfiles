@@ -1,6 +1,7 @@
 # Linux package set — keep in sync with ../Brewfile (macOS).
-# `cloud` is the list picked in `just configure` (DOTFILES_CLOUD), e.g. [ "gcloud" "aws" ].
-{ pkgs, gui ? false, cloud ? [ ] }:
+# `cloud` and `agents` are the lists picked in `just configure` (DOTFILES_CLOUD,
+# DOTFILES_AGENTS), e.g. [ "gcloud" "aws" ] and [ "claude" "codex" ].
+{ pkgs, gui ? false, cloud ? [ ], agents ? [ "codex" ] }:
 with pkgs;
 [
   # shell
@@ -41,8 +42,6 @@ with pkgs;
   uv # python tools (headroom)
   mise # language versions picked in `just configure`
 
-  # agents
-  codex
 
   # containers & kubernetes
   # (podman comes from the OS: `virtualisation.podman` on NixOS, apt on Ubuntu —
@@ -64,6 +63,7 @@ with pkgs;
   ghostty
   zed-editor
 ]
+++ lib.optional (builtins.elem "codex" agents) codex
 ++ lib.optional (builtins.elem "gcloud" cloud) google-cloud-sdk
 ++ lib.optional (builtins.elem "aws" cloud) awscli2
 ++ lib.optional (builtins.elem "azure" cloud) azure-cli
