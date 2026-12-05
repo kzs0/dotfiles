@@ -54,7 +54,7 @@ brew "azure-cli"  if cloud.include?("azure")
 if OS.mac?
   cask "ghostty"
   cask "zed"
-  cask "codex"
+  cask "codex" if ENV.fetch("DOTFILES_AGENTS", "claude codex pi").split.include?("codex")   # picked in `just configure`
   cask "font-jetbrains-mono-nerd-font"
   # Atkinson Hyperlegible (Braille Institute): the original, Next, and Mono
   cask "font-atkinson-hyperlegible"

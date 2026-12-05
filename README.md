@@ -27,19 +27,22 @@ It ends in a setup wizard (arrow keys / `j` `k` to move, space to tick, enter to
 
 1. **Components**: packages, fish + tide, fish as login shell, Neovim plugins, coding agents,
    Headroom, Rex, podman, macOS defaults.
+   **Coding agents**: which of Claude Code, Codex and pi to install (Rex is set up for just these).
 2. **Languages**: Python, Go, Node.js, Rust via [mise](https://mise.jdx.dev), and the versions of each
    (`3.13 3.12`: several are fine, the first is the default).
 3. **Cloud CLIs**: gcloud, aws, az (added to the Brewfile / Home Manager profile).
-4. **A short command** (default `dots`) that runs recipes from any directory: `dots update`, `dots doctor`.
+4. **A command for this repo's recipes** (default `koko`), so they work from any directory while plain
+   `just` keeps meaning "the justfile in this folder": `koko update`, `koko doctor`, bare `koko` lists them.
+   It's a script in `~/.local/bin`, so it works in any shell.
 
-Choices are saved in `~/.config/dotfiles/install.env` (machine-local), so `just install` and `just update`
-reuse them. Change them with `just configure`. `./install.sh --yes` / `just install --yes` skips the questions.
+Choices are saved in `~/.config/dotfiles/install.env` (machine-local), so `koko install` and `koko update`
+reuse them. Change them with `koko configure`. `./install.sh --yes` / `just install --yes` skips the questions.
 
-Then the interactive bits:
+Then, in a new terminal, the interactive bits:
 
 ```sh
-just auth                                 # gh + glab login, git credential helpers
-just git-identity "Your Name" you@x.com   # stored in ~/.gitconfig (machine-local)
+koko auth                                 # gh + glab login, git credential helpers
+koko git-identity "Your Name" you@x.com   # stored in ~/.gitconfig (machine-local)
 ```
 
 On Linux, `DOTFILES_PROFILE=desktop just install` also installs Ghostty + Zed from
@@ -47,17 +50,18 @@ nixpkgs (meant for NixOS; on Ubuntu use their upstream .deb/AppImage builds).
 
 ## Day to day
 
+From any directory (`koko` is whatever name you picked; inside the repo, `just <recipe>` works too):
+
 ```sh
-just                     # list recipes
-just doctor              # what's linked / installed / missing
-just update              # git pull + update the components you picked
-just configure           # re-run the wizard (components, language versions, cloud CLIs, command)
-just setup <component>   # (re)run one piece: packages fish nvim shell agents langs headroom rex podman shortcut macos
-just remove <component>  # undo one piece, e.g. `just remove headroom`
-just link zed            # (re)link one config;  just unlink zed
-just k3d                 # dev cluster on podman;  just k3d-delete
-dotfiles <recipe>        # same thing from any directory (fish function, tab-completes recipes)
-dots <recipe>            # the shorter name you picked in the wizard
+koko                     # list recipes
+koko doctor              # what's linked / installed / missing
+koko update              # git pull + update the components you picked
+koko configure           # re-run the wizard (components, agents, language versions, cloud CLIs, command)
+koko setup <component>   # (re)run one piece: packages fish nvim shell agents langs headroom rex podman shortcut macos
+koko remove <component>  # undo one piece, e.g. `koko remove headroom`
+koko link zed            # (re)link one config;  koko unlink zed
+koko k3d                 # dev cluster on podman;  koko k3d-delete
+dotfiles <recipe>        # the same from fish, and bare `dotfiles` cds to the repo
 ```
 
 Each component is `scripts/<name>.sh install|remove|update`, so it's easy to read or run directly.
@@ -94,7 +98,7 @@ Files that existed before linking are moved to `~/.dotfiles-backup/<timestamp>/`
 
 ## Coding agents
 
-- **claude / codex / pi** are all installed by `just setup agents`. pi defaults to the ChatGPT/Codex
+- **claude / codex / pi**: the ones you pick in the wizard are installed by `koko setup agents`. pi defaults to the ChatGPT/Codex
   subscription (`/login` once in pi). Its config lives in `config/pi/` (→ `~/.pi/agent/`):
   plan mode (`/plan`), todos, `/handoff`, git checkpoints, a dangerous-command gate,
   protected paths (.env, .git), and desktop notifications.
@@ -104,9 +108,19 @@ Files that existed before linking are moved to `~/.dotfiles-backup/<timestamp>/`
 
 ## Rex: resume after a server restart
 
-Rex brings back sessions, panes, cwds and what was running in each pane on its own. Machines
-set up before that still have the old `rex-resurrect` daemon: run `just rex-resurrect-cleanup`
-once on each (`just setup rex` / `just update` also do it quietly). That recipe is temporary.
+Rex restores sessions, panes and cwds after a server restart, and resumes the agents that report
+themselves ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)).
+`koko setup rex` sets that up for the agents you picked:
+
+- `rex skill setup --agent …` for each one: Rex's skill, plus the hook Claude Code needs to resume.
+  Agents you didn't pick get the skill and hook removed.
+- `~/.config/rex/agents.lua` (machine-local, loaded by `config/rex/init.lua`) turns off Rex's resume
+  rules for every agent you didn't pick, so only yours come back.
+- Claude Code resumes in the same conversation (trust the folder so its hook runs). pi resumes from
+  versions newer than 1.6.1. Codex gets the skill and hook (approve it with `/hooks`) but doesn't report
+  yet, so it comes back as a shell.
+
+`rex block call -b "$REX_BLOCK" program_resume_records` in a pane shows what a restart would resume.
 
 ## Adding things
 

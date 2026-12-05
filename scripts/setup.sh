@@ -13,7 +13,11 @@ S="$DOTFILES/scripts"
 ORDER="packages fish nvim shell agents langs headroom rex podman shortcut macos"   # install order
 LANG_DEFAULTS="python=3.13 go=latest node=lts rust=stable"
 DEFAULT_LANGS="python@3.13 go@latest"
-DEFAULT_SHORTCUT=dots
+DEFAULT_SHORTCUT=koko
+ALL_AGENTS="claude codex pi"
+
+# the shortcut's old default was `dots`; move saved choices over to `koko`
+if [ "$DOTFILES_SHORTCUT" = dots ] && [ -f "$STATE" ]; then DOTFILES_SHORTCUT=koko; save_state; fi
 
 for a in "$@"; do case "$a" in -y | --yes | yes) DOTFILES_YES=1 ;; esac; done
 export DOTFILES_YES="${DOTFILES_YES:-}"
@@ -32,7 +36,7 @@ lang_chk() {
 }
 
 wizard() {
-  local comps langs cloud specs='' l v versions name
+  local comps agents='' langs cloud specs='' l v versions name
   echo; printf '\033[1mdotfiles setup\033[0m — %s\n\n' "$(is_mac && echo macOS || echo Linux)"
 
   local items; items=(
@@ -40,7 +44,7 @@ wizard() {
     "fish|fish plugins + tide prompt|$(chk fish 1)"
     "shell|fish as the login shell (sudo once)|$(chk shell 1)"
     "nvim|Neovim plugins (LazyVim, pinned)|$(chk nvim 1)"
-    "agents|Coding agents: claude, codex, pi|$(chk agents 1)"
+    "agents|Coding agents (pick which next)|$(chk agents 1)"
     "headroom|Headroom compression proxy for the agents|$(chk headroom 1)"
     "rex|Rex terminal app (login item, terminfo, skills)|$(chk rex "$(is_mac && echo 1 || echo 0)")"
     "podman|Podman socket for k3d|$(chk podman 1)"
@@ -48,6 +52,15 @@ wizard() {
   is_mac && items+=("macos|macOS defaults (key repeat, Finder, Dock)|$(chk macos 0)")
   comps="$(multiselect "Components" "${items[@]}")" || exit 130
   echo
+
+  if has "$comps" agents; then
+    agents="$(multiselect "Coding agents (Rex resume + skills are set up for the ones you pick)" \
+      "claude|Claude Code (claude)|$(has "$DOTFILES_AGENTS" claude && echo 1 || echo 0)" \
+      "codex|Codex (codex)|$(has "$DOTFILES_AGENTS" codex && echo 1 || echo 0)" \
+      "pi|pi (pi)|$(has "$DOTFILES_AGENTS" pi && echo 1 || echo 0)")" || exit 130
+    [ -n "$agents" ] || comps="$(echo " $comps " | sed 's/ agents / /;s/^ //;s/ $//')"
+    echo
+  fi
 
   langs="$(multiselect "Languages (managed by mise; pick versions next)" \
     "python|Python|$(lang_chk python)" "go|Go|$(lang_chk go)" \
@@ -82,7 +95,7 @@ wizard() {
 
   [ -n "${specs# }" ] && comps="$comps langs"
   [ -n "$name" ] && comps="$comps shortcut"
-  DOTFILES_COMPONENTS="$(ordered "$comps")"; DOTFILES_LANGS="${specs# }"; DOTFILES_CLOUD="$cloud"; DOTFILES_SHORTCUT="$name"
+  DOTFILES_COMPONENTS="$(ordered "$comps")"; DOTFILES_AGENTS="$agents"; DOTFILES_LANGS="${specs# }"; DOTFILES_CLOUD="$cloud"; DOTFILES_SHORTCUT="$name"
   summary
   yesno "Save these choices?" || exit 130
   save_state
@@ -92,8 +105,8 @@ wizard() {
 ordered() { local c out=''; for c in $ORDER; do has "$1" "$c" && out="$out $c"; done; echo "${out# }"; }
 
 summary() {
-  printf '\n  components  %s\n  languages   %s\n  cloud CLIs  %s\n  command     %s\n\n' \
-    "${DOTFILES_COMPONENTS:-none}" "${DOTFILES_LANGS:-none}" "${DOTFILES_CLOUD:-none}" "${DOTFILES_SHORTCUT:-dotfiles}"
+  printf '\n  components  %s\n  agents      %s\n  languages   %s\n  cloud CLIs  %s\n  command     %s\n\n' \
+    "${DOTFILES_COMPONENTS:-none}" "${DOTFILES_AGENTS:-none}" "${DOTFILES_LANGS:-none}" "${DOTFILES_CLOUD:-none}" "${DOTFILES_SHORTCUT:-dotfiles}"
 }
 
 choose() {
@@ -114,7 +127,7 @@ choose() {
 
 run() {   # run ACTION over the chosen components, in order
   local c
-  export DOTFILES_COMPONENTS DOTFILES_LANGS DOTFILES_CLOUD DOTFILES_SHORTCUT
+  export DOTFILES_COMPONENTS DOTFILES_AGENTS DOTFILES_LANGS DOTFILES_CLOUD DOTFILES_SHORTCUT
   for c in $DOTFILES_COMPONENTS; do
     printf '\n\033[1;34m==> %s %s\033[0m\n' "$1" "$c"
     "$S/$c.sh" "$1"
@@ -126,7 +139,8 @@ install() {
   choose $reconf
   run install
   echo
-  say "done. Next: 'just auth', 'just git-identity \"Name\" email', then open a new terminal."
+  say "done. Open a new terminal, then: '${DOTFILES_SHORTCUT:-dotfiles} auth' and '${DOTFILES_SHORTCUT:-dotfiles} git-identity \"Name\" email'."
+  [ -z "$DOTFILES_SHORTCUT" ] || say "'$DOTFILES_SHORTCUT' runs these recipes from any directory ('$DOTFILES_SHORTCUT' alone lists them); plain 'just' is left alone."
   has "$DOTFILES_CLOUD" gcloud && say "gcloud: run 'gcloud init'"
   has "$DOTFILES_CLOUD" aws && say "aws: run 'aws configure sso' (or 'aws configure')"
   has "$DOTFILES_CLOUD" azure && say "azure: run 'az login'"
@@ -159,7 +173,7 @@ uninstall() {
 
   # reverse install order, so packages (and fish/just) go last
   local rev=''; for c in $ORDER; do rev="$c $rev"; done
-  export DOTFILES_COMPONENTS DOTFILES_LANGS DOTFILES_CLOUD DOTFILES_SHORTCUT
+  export DOTFILES_COMPONENTS DOTFILES_AGENTS DOTFILES_LANGS DOTFILES_CLOUD DOTFILES_SHORTCUT
   for c in $rev; do
     has "$chosen" "$c" || continue
     printf '\n\033[1;34m==> remove %s\033[0m\n' "$c"
@@ -172,6 +186,7 @@ uninstall() {
   else
     has "$chosen" langs && DOTFILES_LANGS=''
     has "$chosen" shortcut && DOTFILES_SHORTCUT=''
+    has "$chosen" agents && DOTFILES_AGENTS=''
     DOTFILES_COMPONENTS="${rest# }"; save_state
   fi
   echo; say "done. Open a new terminal. The repo itself is still at $DOTFILES (rm -rf it to finish)."
@@ -183,6 +198,7 @@ describe() {
     shell) echo " — back to $(is_mac && echo zsh || echo bash)" ;;
     langs) echo " — ${DOTFILES_LANGS:-mise tools}" ;;
     shortcut) echo " — the '${DOTFILES_SHORTCUT:-?}' command" ;;
+    agents) echo " — ${DOTFILES_AGENTS:-none} (claude keeps its binary: rm ~/.local/bin/claude)" ;;
     podman) echo " — deletes the VM, containers and images" ;;
   esac
 }

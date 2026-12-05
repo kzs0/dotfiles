@@ -21,3 +21,10 @@ local keys = {
 for from, to in pairs(keys) do
   rex.bind(from, "pane.send_key", { key = to })
 end
+
+-- Coding agents picked on this machine (dotfiles wizard). `just setup rex` writes
+-- ~/.config/rex/agents.lua, which turns off Rex's resume rules for the agents
+-- you didn't pick. Without that file, Rex's built-in rules apply.
+local agents_lua = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/rex/agents.lua"
+local load_agents = loadfile(agents_lua)
+if load_agents then load_agents() end
